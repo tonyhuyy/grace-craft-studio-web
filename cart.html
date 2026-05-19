@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shopping Cart — GRACE CRAFT STUDIO LLC</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body data-page="cart">
+  <div id="site-header-slot"></div>
+
+  <section class="page-banner">
+    <div class="container">
+      <h1>Shopping Cart</h1>
+      <nav class="breadcrumb">
+        <a href="index.html">Home</a>
+        <span>/</span>
+        <span>Cart</span>
+      </nav>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div id="cart-root"></div>
+    </div>
+  </section>
+
+  <div id="site-footer-slot"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/main.js"></script>
+  <script>
+    function variantSummary(v) {
+      if (!v) return "";
+      return Object.entries(v).map(([k, val]) => `${k}: ${val}`).join(" · ");
+    }
+
+    function renderCart() {
+      const cart = readCart();
+      const root = document.getElementById("cart-root");
+
+      if (!cart.length) {
+        root.innerHTML = `
+          <div class="empty-cart">
+            <svg width="80" height="80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+            <h2 style="margin-top:1rem;">Your cart is empty</h2>
+            <p class="text-muted-c">Discover sunglasses built for the way you live.</p>
+            <a href="products.html" class="btn btn-primary mt-3">Continue Shopping</a>
+          </div>`;
+        return;
+      }
+
+      const subtotal = cartSubtotal();
+      const shipping = subtotal >= 150 ? 0 : 9.95;
+      const total = subtotal + shipping;
+
+      const rows = cart.map((it, idx) => {
+        const unit = (it.salePrice && it.salePrice > 0) ? it.salePrice : it.price;
+        const line = unit * it.qty;
+        return `
+          <tr data-idx="${idx}">
+            <td>
+              <div class="d-flex align-items-center gap-3">
+                <a href="product.html?id=${it.id}">
+                  <img src="${it.folder}/${it.image}" alt="${it.name}" class="cart-item-img">
+                </a>
+                <div>
+                  <div class="cart-item-name"><a href="product.html?id=${it.id}" style="color:inherit;">${it.name}</a></div>
+                  <div class="cart-item-variant">${variantSummary(it.variants)}</div>
+                </div>
+              </div>
+            </td>
+            <td class="text-end" data-label="Price">
+              <div><strong>${money(unit)}</strong></div>
+              ${(it.salePrice && it.salePrice > 0 && it.price > it.salePrice) ? `<div class="small text-muted-c text-decoration-line-through">${money(it.price)}</div>` : ""}
+            </td>
+            <td>
+              <div class="qty-selector">
+                <button type="button" onclick="changeQty(${idx}, -1)" aria-label="Decrease">−</button>
+                <input type="number" value="${it.qty}" min="1" data-qty="${idx}" aria-label="Quantity">
+                <button type="button" onclick="changeQty(${idx}, 1)" aria-label="Increase">+</button>
+              </div>
+            </td>
+            <td class="text-end fw-semibold" style="white-space:nowrap;">${money(line)}</td>
+            <td class="text-end">
+              <button class="cart-remove" onclick="removeCartItem(${idx})" aria-label="Remove">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+      root.innerHTML = `
+        <div class="row g-5">
+          <div class="col-lg-8">
+            <div class="table-responsive">
+              <table class="cart-table">
+                <thead>
+                  <tr>
+                    <th>Product</th>
+                    <th class="text-end">Price</th>
+                    <th>Quantity</th>
+                    <th class="text-end">Subtotal</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>${rows}</tbody>
+              </table>
+            </div>
+            <div class="d-flex justify-content-between flex-wrap gap-2 mt-3">
+              <a href="products.html" class="btn btn-outline-primary">← Continue Shopping</a>
+              <button type="button" class="btn btn-outline-primary" onclick="if(confirm('Clear all items from your cart?')){clearCart(); renderCart();}">Clear Cart</button>
+            </div>
+          </div>
+          <div class="col-lg-4">
+            <aside class="cart-summary">
+              <h3>Order Summary</h3>
+              <div class="row-line">
+                <span>Subtotal</span>
+                <strong>${money(subtotal)}</strong>
+              </div>
+              <div class="row-line">
+                <span>Shipping</span>
+                <strong>${shipping === 0 ? "Free" : money(shipping)}</strong>
+              </div>
+              ${shipping > 0 ? `<div class="small text-muted-c mt-1">Add ${money(150 - subtotal)} more for free shipping.</div>` : ""}
+              <div class="row-line total">
+                <span>Total</span>
+                <strong>${money(total)}</strong>
+              </div>
+              <button type="button" class="btn btn-primary w-100 mt-3" onclick="checkout()">Proceed to Checkout</button>
+              <div class="text-center mt-3 small text-muted-c">Secure encrypted checkout</div>
+              <div class="text-center mt-2">
+                <span class="small text-muted-c">We accept:</span>
+                <div class="mt-1" style="font-size:.8rem; letter-spacing:.05em;">VISA · MASTERCARD · AMEX · PAYPAL</div>
+              </div>
+            </aside>
+          </div>
+        </div>
+      `;
+    }
+
+    function changeQty(idx, delta) {
+      const cart = readCart();
+      if (!cart[idx]) return;
+      const newQty = Math.max(1, cart[idx].qty + delta);
+      updateCartItem(idx, newQty);
+      renderCart();
+    }
+
+    function checkout() {
+      const cart = readCart();
+      if (!cart.length) return;
+      const total = cartSubtotal() + (cartSubtotal() >= 150 ? 0 : 9.95);
+      if (confirm(`Place order for ${money(total)}?\n\nThis is a demo checkout — your cart will be cleared after confirmation.`)) {
+        clearCart();
+        toast("Order placed successfully! Thank you for shopping with Grace Craft Studio.");
+        setTimeout(() => renderCart(), 800);
+      }
+    }
+
+    document.addEventListener("DOMContentLoaded", renderCart);
+    document.addEventListener("cart:updated", renderCart);
+
+    document.addEventListener("change", (e) => {
+      if (e.target.matches('input[data-qty]')) {
+        const idx = parseInt(e.target.dataset.qty, 10);
+        updateCartItem(idx, e.target.value);
+        renderCart();
+      }
+    });
+  </script>
+</body>
+</html>
